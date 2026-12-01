@@ -19,8 +19,6 @@ jobs:
   colab-linux-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      CHATGPT2API_COLAB_HOME: ${{ runner.temp }}/chatgpt2api-colab
     steps:
       - name: Checkout Colab scripts
         uses: actions/checkout@v4
@@ -37,11 +35,14 @@ jobs:
           cache: false
 
       - name: Validate notebook, build Linux binary, start, authenticate and stop
-        run: python chatgpt2api-colab/test_colab.py
+        run: |
+          export CHATGPT2API_COLAB_HOME="$RUNNER_TEMP/chatgpt2api-colab"
+          python chatgpt2api-colab/test_colab.py
 
       - name: Show process log on failure
         if: failure()
         run: |
+          export CHATGPT2API_COLAB_HOME="$RUNNER_TEMP/chatgpt2api-colab"
           if [ -f "$CHATGPT2API_COLAB_HOME/.local/server.log" ]; then
             tail -n 60 "$CHATGPT2API_COLAB_HOME/.local/server.log"
           fi
