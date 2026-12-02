@@ -1,10 +1,8 @@
-# ChatGPT2API Colab 一鍵操作版
+# GPT / Gemini 一鍵聊天室
 
-[直接開啟 Google Colab](https://colab.research.google.com/github/hub-google/ChatBot/blob/chatgpt2api-windows/chatgpt2api-colab/ChatGPT2API_Colab.ipynb)
+[開啟 Colab](https://colab.research.google.com/github/hub-google/ChatBot/blob/chatgpt2api-windows/chatgpt2api-colab/ChatGPT2API_Colab.ipynb)
 
-## 使用方法
-
-只有一個 Colab 程式碼區塊。連線 CPU 執行階段，按該區塊左側的 ▶，自動完成 Linux 建置、選用的加密備份還原、啟動及 API 鑑權。完成後顯示管理後台連結及「開啟管理後台」「顯示登入金鑰」「保存設定」「停止服務」「重新啟動」按鈕。第一次仍需在管理介面自行授權有權使用的帳號。
+按唯一的執行按鈕，直接在 Notebook 聊天。GPT 與 Gemini 可以切換，各自保留對話，不會混傳歷史。GPT 初次需要有效帳號授權；Gemini 透過 Google 官方 API，請使用未啟用付費帳單的免費方案專案，將 GEMINI_API_KEY 存於 Colab Secrets。免費模型有額度限制；不自動改用付費模型或其他服務。Gemini 不依賴 GPT Linux 服務。模型回覆失敗時不提交該次對話，保留原問題供重試。實際上游回覆與 Colab 瀏覽器操作仍須使用有效憑證驗收，CI 僅驗證 Linux 服務與模擬請求格式。
 
 ## 選用的持久化設定
 

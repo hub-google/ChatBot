@@ -21,8 +21,7 @@ def verify_notebook():
     source = "".join(cell["source"])
     compile(source, "notebook:one-click", "exec")
     assert cell["metadata"]["cellView"] == "form"
-    assert "app.launch(backup)" in source
-    assert "app.interactive_controls(models, backup)" in source
+    assert "chat_ui.show_chat(app, backup" in source
     assert "app.stop()" not in source
     assert cell["execution_count"] is None and not cell["outputs"]
     print("PASS: one executable form cell, private outputs, no manual build/start/stop sequence.")
@@ -70,6 +69,52 @@ def verify_native_service():
     print("PASS: native service shut down.")
 
 
+def verify_chat():
+    import io
+    from unittest.mock import patch
+    import chat_ui
+    session = chat_ui.ChatSession()
+    calls = []
+    def reply(model, messages):
+        calls.append((model, list(messages)))
+        return "answer"
+    session.send("GPT", "auto", "first", reply)
+    session.send("GPT", "auto", "second", reply)
+    assert [m["role"] for m in calls[-1][1]] == ["user", "assistant", "user"]
+    session.send("Gemini", chat_ui.GEMINI_MODELS[0], "different", reply)
+    assert len(calls[-1][1]) == 1
+    def fail(*args):
+        raise RuntimeError("test")
+    try:
+        session.send("GPT", "auto", "retry", fail)
+    except RuntimeError:
+        pass
+    assert len(session.histories["GPT"]) == 4
+    session.clear("GPT")
+    assert not session.histories["GPT"] and len(session.histories["Gemini"]) == 2
+    response = {"candidates": [{"content": {"parts": [{"text": "hidden", "thought": True}, {"text": "Gemini answer"}]}}]}
+    def fake_open(req, timeout):
+        assert req.get_header("X-goog-api-key") == "test-secret"
+        assert "test-secret" not in req.full_url
+        assert req.full_url.endswith(":generateContent")
+        body = json.loads(req.data)
+        assert [m["role"] for m in body["contents"]] == ["user", "model", "user"]
+        return io.BytesIO(json.dumps(response).encode())
+    with patch("chat_ui.urllib.request.urlopen", fake_open):
+        assert chat_ui.gemini_reply("test-secret", chat_ui.GEMINI_MODELS[0], [
+            {"role":"user","content":"first"},{"role":"assistant","content":"answer"},
+            {"role":"user","content":"second"}]) == "Gemini answer"
+    class FakeApp:
+        def _key(self): return "local-key"
+        def _api(self, path, **kw):
+            assert path == "/v1/chat/completions" and kw["key"] == "local-key"
+            assert kw["payload"]["messages"][0]["content"] == "test"
+            return {"choices":[{"message":{"content":"GPT answer"}}]}
+    assert chat_ui.gpt_reply(FakeApp(), "auto", [{"role":"user","content":"test"}]) == "GPT answer"
+    print("PASS: separate GPT/Gemini histories, failure rollback, reset, real request schema via mock, key stays out of URL.")
+
+
 if __name__ == "__main__":
     verify_notebook()
+    verify_chat()
     verify_native_service()
