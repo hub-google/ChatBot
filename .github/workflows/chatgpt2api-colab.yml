@@ -37,6 +37,7 @@ jobs:
       - name: Validate notebook, build Linux binary, start, authenticate and stop
         run: |
           export CHATGPT2API_COLAB_HOME="$RUNNER_TEMP/chatgpt2api-colab"
+          python -m pip install cryptography
           python chatgpt2api-colab/test_colab.py
 
       - name: Show process log on failure

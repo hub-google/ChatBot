@@ -1,33 +1,17 @@
-# ChatGPT2API Colab 互動測試版（非官方）
+# ChatGPT2API Colab 一鍵操作版
 
-[在 Google Colab 開啟 Notebook](https://colab.research.google.com/github/hub-google/ChatBot/blob/chatgpt2api-windows/chatgpt2api-colab/ChatGPT2API_Colab.ipynb)
+[直接開啟 Google Colab](https://colab.research.google.com/github/hub-google/ChatBot/blob/chatgpt2api-windows/chatgpt2api-colab/ChatGPT2API_Colab.ipynb)
 
-**用途**：在 Colab 互動式執行階段暫時建置 Linux 版 ChatGPT2API，透過 Colab 內建 Port Proxy 操作上游 Web 管理介面，並在 Notebook 內實際測試 API。**不是對外部署或永久主機**。
+## 使用方法
 
-## 操作
+只有一個 Colab 程式碼區塊。連線 CPU 執行階段，按該區塊左側的 ▶，自動完成 Linux 建置、選用的加密備份還原、啟動及 API 鑑權。完成後顯示管理後台連結及「開啟管理後台」「顯示登入金鑰」「保存設定」「停止服務」「重新啟動」按鈕。第一次仍需在管理介面自行授權有權使用的帳號。
 
-1. 點上面連結並連線 **CPU** 執行階段，依順序執行「建置」及「啟動」。
-2. 啟動後會產生 Colab 原生管理視窗連結；點開該連結，不要在自己的電腦上輸入 127.0.0.1。
-3. 執行「取得登入金鑰」，複製私密金鑰到管理畫面，依上游服務方式加入自己有權使用的有效帳號。
-4. 分別執行 API 權限驗證、真實文字及真實圖片測試；測試會顯示回應或明確錯誤，不會將沒有登入的情況當作成功。
-5. 結束時執行「停止服務」；有敏感資料時，請中斷連線並刪除 Colab 執行階段。
+## 選用的持久化設定
 
-## 功能與驗收
+在 Colab 左側秘密金鑰新增 CHATGPT2API_BACKUP_PASSWORD（至少 16 字元隨機長密碼），允許 Notebook 存取並保留備份勾選。首次掛載 Google Drive 可能需要授權；未設定密碼則以暫存模式啟動，不掛載 Drive。點保存設定或正常停止才會加密保存至 MyDrive/ChatGPT2API/private-state.enc。備份包含設定、管理金鑰、SQLite 一致性快照，使用 PBKDF2 與 Fernet 加密認證；不包含生成圖片檔、日誌或原始碼。重新啟動新 VM 自動還原已保存內容；若執行階段已有資料不會覆蓋。沒有保存就中斷執行階段，未保存的修改可能消失。請保管好備份密碼。
 
-- 固定上游 basketikun/chatgpt2api commit d26fcb98ea0f15b73ef19ac753bacf0344ce33b2，與 Windows 封裝相同。
-- build()：使用 Go 1.26 編譯 x86_64 Linux 執行檔；同工作階段第二次不需重編。
-- start()：隨機產生管理金鑰、綁定 127.0.0.1:3000，透過 google.colab.output.serve_kernel_port_as_window() 開啟後台。
-- auth_test()：正確金鑰呼叫 /v1/models，錯誤金鑰確認收到 401/403。
-- text_test()、image_test()：需有有效帳號與相關權限，成功才會顯示生成內容。
-- stop()：關閉工作階段的主程式。
-- 不使用 Docker、第三方 Tunnel、Cloudflare Workers 或長期背景服務，也不會將金鑰上傳 GitHub。
-- 帳號資料、金鑰及資料庫保存在 Colab VM 的暫存目錄，執行階段結束可能消失，勿分享含憑證的輸出。
-- API Base URL http://127.0.0.1:3000/v1 僅對這台 Colab VM 有效，不是對外永久網址。
+## 驗收與限制
 
-## 自動驗收
+固定上游 basketikun/chatgpt2api commit d26fcb98ea0f15b73ef19ac753bacf0344ce33b2；Windows 版及 main 分支不變。CI 實際執行 Linux 一鍵建置、啟動、API 鑑權、重複啟動、Web 首頁、加密備份及還原、停止。CI 不具備真實 ChatGPT 帳號，也不能代替 Colab 瀏覽器/Drive 操作驗收。
 
-.github/workflows/chatgpt2api-colab.yml 使用 Ubuntu runner 驗證 Notebook 格式及程式語法、Linux 編譯、啟動 Web 面板、API 鑑權與停止程序。CI 不具備使用者 ChatGPT 帳號，不會宣稱真實文字或圖片已生成。
-
-## 風險與限制
-
-本專案是第三方 ChatGPT 網頁逆向介接，並非 OpenAI 官方 API。可能因上游服務改版而失效，也有服務條款與帳號限制風險。Google Colab [FAQ](https://research.google.com/colaboratory/intl/zh-TW/faq.html) 限制 Web 服務託管及非互動式用途；此 Notebook 只供使用者手動短時間操作測試，不適合作為公開或 24 小時 API 主機。
+僅監聽 127.0.0.1:3000，透過 Colab 原生視窗操作。這不是公開 API 或長期部署。本工具為非官方介接，可能失效或涉及服務條款。僅供允許的個人互動測試，不提供公開隧道或常駐服務。
