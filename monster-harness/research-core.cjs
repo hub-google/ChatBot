@@ -11,7 +11,8 @@ module.exports=(function core(){
     const criteria=input.criteria.map((x,i)=>({id:"C"+(i+1),label:str(x,2000)}));
     const lanes=integer(input.lanes??4,2,20),rounds=integer(input.rounds??30,1,500),hours=integer(input.hours??24,1,720);
     const custom=input.directions;if(custom!==undefined&&(!Array.isArray(custom)||custom.length!==lanes))throw Error("One direction per lane");
-    return {id,goal,criteria,created:now,deadline:now+hours*3600000,hours,rounds,status:"active",winner:null,demo:input.demo===true,
+    const candidateFormat=input.candidateFormat??"text";if(!["text","lean"].includes(candidateFormat))throw Error("Unknown candidate format");
+    return {id,goal,criteria,candidateFormat,created:now,deadline:now+hours*3600000,hours,rounds,status:"active",winner:null,demo:input.demo===true,
       lanes:Array.from({length:lanes},(_,i)=>({id:"L"+(i+1),direction:custom?str(custom[i],2000):directions[i%directions.length]+" / 獨立分支 "+(i+1),provider:allowed[i%2],reviewer:allowed[(i+1)%2],round:1,phase:"explore",status:"queued",revision:0,feedback:"",candidate:null,review:null,verification:null,history:[]}))};
   }
   function settle(p,now=Date.now()){
@@ -56,8 +57,9 @@ module.exports=(function core(){
   function prompt(p,l){
     const base="研究目標："+p.goal+"\n固定驗收：\n"+p.criteria.map(c=>c.id+" "+c.label).join("\n")+"\n分支："+l.direction+" / 第 "+l.round+" 輪\n";
     if(l.phase==="explore"){
+      const format=p.candidateFormat==="lean"?"候選解必須為 Lean 4 證明 term（例如 by ...），不得包含 theorem 宣告、import 或 sorry。\n":"";
       const shared=p.lanes.filter(x=>x.id!==l.id&&x.summary).map(x=>x.id+"（未驗證）: "+x.summary.slice(0,1500)).join("\n");
-      return base+"請實際推導或實驗，紀錄失敗與可重用引理；不要聲稱已解決。提出完整候選解才填 candidate，否則 null。回傳純 JSON：{\"summary\":\"推導、引用、缺失、下一步\",\"candidate\":null}。其他組成果只是線索，不是已證定理。\n上輪摘要："+(l.summary||"").slice(0,8000)+"\n退回原因："+l.feedback.slice(0,12000)+"\n其他組摘要：\n"+shared;
+      return base+format+"請實際推導或實驗，紀錄失敗與可重用引理；不要聲稱已解決。提出完整候選解才填 candidate，否則 null。回傳純 JSON：{\"summary\":\"推導、引用、缺失、下一步\",\"candidate\":null}。其他組成果只是線索，不是已證定理。\n上輪摘要："+(l.summary||"").slice(0,8000)+"\n退回原因："+l.feedback.slice(0,12000)+"\n其他組摘要：\n"+shared;
     }
     if(l.phase==="review")return base+"獨立找反例、錯誤引理與循環論證，逐條核對，不得只因論述看起來合理就通過。回傳純 JSON：{\"pass\":false,\"checks\":{\"C1\":false},\"findings\":\"具體漏洞\"}。\n候選解：\n"+l.candidate;
     return base+"使用本機預先配置的獨立驗證器驗證完整候選解，模型聲稱與數值樣本不是證明。";

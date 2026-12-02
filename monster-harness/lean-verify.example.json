@@ -1,0 +1,13 @@
+{
+  "goal": "證明自然數 1+1=2",
+  "criteria": [
+    "以 Lean 證明指定命題",
+    "不新增未經證明公理"
+  ],
+  "statement": "(1 : Nat) + 1 = 2",
+  "imports": [
+    "Mathlib"
+  ],
+  "image": "sha256:REPLACE_WITH_TRUSTED_PREBUILT_IMAGE_ID",
+  "timeoutMs": 120000
+}

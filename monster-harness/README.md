@@ -26,3 +26,8 @@ Node.js 20+，無 npm 依賴。於此資料夾執行 `node server.cjs`，開啟 
 研究 runner 是純研究、無外部副作用的本機授權執行器；既有 providers 設定沿用，輸入額外包含 laneId、goal、candidate，sessionId 依分支與角色隔離。explore 回傳 {"summary":"推導及下一步","candidate":null}（完整候選解才填字串）；review 回傳 {"pass":false,"checks":{"C1":false},"findings":"漏洞"}。researchVerify 須由使用者在本機配置可信的獨立命令，收到候選解、固定目標及條件，回傳 {"passed":true,"evidence":"真實驗證紀錄"}。不得以 AI 自評替代。缺少驗證器時不能手動填通過。數學研究建議以固定、經數學家確認的 Lean 定理聲明、固定工具鏈、禁止未證公理/ sorry、隔離執行的驗證程序作為 researchVerify；目前沒有內建 Lean 執行環境或完成此驗證器。未知 runner 錯誤阻塞分支，不重送可能已提交的外部請求。
 
 測試：node research-test.cjs。仍待實測：真實兩家網頁授權 runner、Lean 沙箱驗證、UI 瀏覽器端、跨機器協調、實際 XTANK 驗收。未接入付費 API，未自動擷取消費者網頁輸出。
+
+
+## Lean 4 獨立驗證器（v0.3）
+使用 `lean-runner.cjs`，不信任 AI 的自評。先在自己控制的 Docker 映像預裝 Lean 4 / Mathlib，確認 `lean`、`/bin/sh` 可供非 root 使用者在唯讀、離線容器中執行。映像需固定 digest 或本機 image ID，不自動拉取。複製 `lean-verify.example.json` 為本機 `lean-verify.local.json`，填入經獨立確認的目標文字、固定定理聲明與條件（必須與控制台完全一致），以及映像 ID。於 HARNESS_CONFIG 的本機 JSON 設定 `"leanVerify":["node","/absolute/path/lean-runner.cjs","/absolute/path/lean-verify.local.json"]`，重啟後選擇 Lean 模式。候選解僅允許 proof term，不是完整 Lean 檔案；檢查退出碼及 `#print axioms` 白名單（propext、Classical.choice、Quot.sound）。禁止任意新增公理、sorry 及 native_decide；Docker 離線、唯讀、非 root、有限記憶體。這是防禦性驗證原型，字元檢查不是完整 Lean parser，不能視為可安全執行敵意程式的保證；仍須可信映像、人工確認題目形式化、依賴及安全審查。實際 Lean Docker 尚未在本次環境跑過。
+測試命令：`node lean-test.cjs`（協定檢查），`node integration-test.cjs`（HTTP、重啟、拒絕偽造驗證、匯出）。
