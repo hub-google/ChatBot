@@ -18,3 +18,11 @@ Node.js 20+，無 npm 依賴。於此資料夾執行 `node server.cjs`，開啟 
 ## 驗收狀態
 核心狀態機：測試 worker 自稱完成、測試失敗、缺少驗收項目、全部通過、輪次上限、階段不符、缺少條件。
 尚未完成：實際兩家網頁版全自動授權接入、真實 XTANK 端到端、瀏覽器 UI 實測、跨機器分散式執行、工作區隔離及證據簽章、Colab 一鍵常駐部署。使用者明確要求網頁版，不能以 CLI 或付費 API 假裝完成。
+
+
+## 研究中心（v0.2）
+在本機首頁開啟「多代理研究中心」，或瀏覽 http://127.0.0.1:8765/research 。支援 2–20 分支、每分支 1–500 輪、1–720 小時總預算、獨立方向、GPT/Gemini 交叉審查、分支成果共享、失敗退回、持久化、暫停、重啟恢復、JSON 匯出。配置 researchConcurrency（預設 4，上限 20）。只有獨立驗證器成功及全部固定條件通過，才能完成；時間或輪次耗盡不是完成。模擬永遠標示 DEMO。
+
+研究 runner 是純研究、無外部副作用的本機授權執行器；既有 providers 設定沿用，輸入額外包含 laneId、goal、candidate，sessionId 依分支與角色隔離。explore 回傳 {"summary":"推導及下一步","candidate":null}（完整候選解才填字串）；review 回傳 {"pass":false,"checks":{"C1":false},"findings":"漏洞"}。researchVerify 須由使用者在本機配置可信的獨立命令，收到候選解、固定目標及條件，回傳 {"passed":true,"evidence":"真實驗證紀錄"}。不得以 AI 自評替代。缺少驗證器時不能手動填通過。數學研究建議以固定、經數學家確認的 Lean 定理聲明、固定工具鏈、禁止未證公理/ sorry、隔離執行的驗證程序作為 researchVerify；目前沒有內建 Lean 執行環境或完成此驗證器。未知 runner 錯誤阻塞分支，不重送可能已提交的外部請求。
+
+測試：node research-test.cjs。仍待實測：真實兩家網頁授權 runner、Lean 沙箱驗證、UI 瀏覽器端、跨機器協調、實際 XTANK 驗收。未接入付費 API，未自動擷取消費者網頁輸出。

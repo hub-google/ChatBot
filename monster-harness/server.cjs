@@ -42,15 +42,19 @@ async function tick(){
 }
 setInterval(()=>{tick().catch(e=>console.error(e))},1000);
 const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8").replace("__TOKEN__",token);
+const research=require("./research-server.cjs")({dir,cfg,runCommand,token,html:fs.readFileSync(path.join(__dirname,"research.html"),"utf8"),crypto,fs,path,json});
 function json(res,code,obj){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});res.end(JSON.stringify(obj))}
 async function body(req){let s="";for await(const c of req){s+=c;if(s.length>1000000)throw Error("Request too large")}return JSON.parse(s||"{}")}
 http.createServer(async(req,res)=>{try{
  if(req.headers.host!==host+":"+port){return json(res,403,{error:"Invalid Host"})}
  if(req.method==="GET"&&req.url==="/"){res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"});return res.end(html)}
+ if(req.method==="GET"&&req.url==="/research")return research(req,res);
  if(req.headers["x-harness-token"]!==token)return json(res,403,{error:"Unauthorized"});
+ if(req.method==="GET"&&req.url==="/research/jobs")return research(req,res);
  if(req.method==="GET"&&req.url==="/jobs")return json(res,200,jobs.map(j=>({...j,prompt:prompt(j),web:providers[j.phase==="work"?j.worker:j.reviewer]})));
  if(req.method!=="POST"||req.headers.origin!=="http://"+host+":"+port)return json(res,403,{error:"Invalid origin"});
  const b=await body(req);
+ if(req.url.startsWith("/research/"))return research(req,res,b);
  if(req.url==="/new"){const j={...make(b),id:crypto.randomUUID()};jobs.push(j);save();return json(res,201,j)}
  const j=jobs.find(x=>x.id===b.id);if(!j)return json(res,404,{error:"Not found"});
  if(req.url==="/pause"){if(j.status==="running")j.pauseRequested=true;else if(["queued","waiting"].includes(j.status))j.status="paused";}
