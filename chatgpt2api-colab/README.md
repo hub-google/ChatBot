@@ -1,8 +1,10 @@
-# GPT / Gemini 一鍵聊天室
+# GPT 一鍵聊天室 / Gemini 原生網頁入口
 
 [開啟 Colab](https://colab.research.google.com/github/hub-google/ChatBot/blob/chatgpt2api-windows/chatgpt2api-colab/ChatGPT2API_Colab.ipynb)
 
-按唯一的執行按鈕，直接在 Notebook 聊天。GPT 與 Gemini 可以切換，各自保留對話，不會混傳歷史。GPT 初次需要有效帳號授權；Gemini 透過 Google 官方 API，請使用未啟用付費帳單的免費方案專案，將 GEMINI_API_KEY 存於 Colab Secrets。免費模型有額度限制；不自動改用付費模型或其他服務。Gemini 不依賴 GPT Linux 服務。模型回覆失敗時不提交該次對話，保留原問題供重試。實際上游回覆與 Colab 瀏覽器操作仍須使用有效憑證驗收，CI 僅驗證 Linux 服務與模擬請求格式。
+按唯一執行按鈕，在 Notebook 使用 GPT。Gemini 選項暫時只開啟官方 Gemini 網頁，使用自己的 Google 帳號正常登入，保留原生功能。**尚未完成 Colab 內嵌 Gemini 聊天**，不將此入口視為完成。已移除 Gemini Developer API 和金鑰需求。不匯出或傳送 Google 登入憑證。
+
+研究比較與後續驗收要求見 [GEMINI_WEB_REVIEW.md](GEMINI_WEB_REVIEW.md)。
 
 ## 選用的持久化設定
 

@@ -70,8 +70,6 @@ def verify_native_service():
 
 
 def verify_chat():
-    import io
-    from unittest.mock import patch
     import chat_ui
     session = chat_ui.ChatSession()
     calls = []
@@ -81,8 +79,6 @@ def verify_chat():
     session.send("GPT", "auto", "first", reply)
     session.send("GPT", "auto", "second", reply)
     assert [m["role"] for m in calls[-1][1]] == ["user", "assistant", "user"]
-    session.send("Gemini", chat_ui.GEMINI_MODELS[0], "different", reply)
-    assert len(calls[-1][1]) == 1
     def fail(*args):
         raise RuntimeError("test")
     try:
@@ -91,19 +87,7 @@ def verify_chat():
         pass
     assert len(session.histories["GPT"]) == 4
     session.clear("GPT")
-    assert not session.histories["GPT"] and len(session.histories["Gemini"]) == 2
-    response = {"candidates": [{"content": {"parts": [{"text": "hidden", "thought": True}, {"text": "Gemini answer"}]}}]}
-    def fake_open(req, timeout):
-        assert req.get_header("X-goog-api-key") == "test-secret"
-        assert "test-secret" not in req.full_url
-        assert req.full_url.endswith(":generateContent")
-        body = json.loads(req.data)
-        assert [m["role"] for m in body["contents"]] == ["user", "model", "user"]
-        return io.BytesIO(json.dumps(response).encode())
-    with patch("chat_ui.urllib.request.urlopen", fake_open):
-        assert chat_ui.gemini_reply("test-secret", chat_ui.GEMINI_MODELS[0], [
-            {"role":"user","content":"first"},{"role":"assistant","content":"answer"},
-            {"role":"user","content":"second"}]) == "Gemini answer"
+    assert not session.histories["GPT"]
     class FakeApp:
         def _key(self): return "local-key"
         def _api(self, path, **kw):
@@ -111,7 +95,7 @@ def verify_chat():
             assert kw["payload"]["messages"][0]["content"] == "test"
             return {"choices":[{"message":{"content":"GPT answer"}}]}
     assert chat_ui.gpt_reply(FakeApp(), "auto", [{"role":"user","content":"test"}]) == "GPT answer"
-    print("PASS: separate GPT/Gemini histories, failure rollback, reset, real request schema via mock, key stays out of URL.")
+    print("PASS: GPT history, failure rollback, reset and request schema.")
 
 
 def verify_widget_actions():
@@ -134,49 +118,46 @@ def verify_widget_actions():
     app = FakeApp()
     captured = []
     def gpt_reply(app, model, messages):
-        return "GPT: " + messages[-1]["content"]
-    def gemini_reply(key, model, messages):
-        assert key == "fake-key"
         if messages[-1]["content"] == "fail":
             raise RuntimeError("test failure")
-        return "Gemini: " + messages[-1]["content"]
+        return "GPT: " + messages[-1]["content"]
     with patch("IPython.display.display", lambda *args: captured.extend(args)), \
-         patch("chat_ui.gpt_reply", gpt_reply), \
-         patch("chat_ui.gemini_key", return_value="fake-key"), \
-         patch("chat_ui.gemini_reply", gemini_reply):
+         patch("chat_ui.gpt_reply", gpt_reply):
         session = chat_ui.show_chat(app, initial="Gemini")
-        assert app.launches == 0, "Gemini must not require GPT compilation."
+        assert app.launches == 0
         root = next(x for x in captured if isinstance(x, widgets.VBox))
         provider, model, state = root.children[1:4]
         transcript, prompt = root.children[4:6]
         send, fresh, refresh = root.children[6].children
         settings, reveal, save, stop = root.children[8].children
-        assert provider.value == "Gemini" and not send.disabled
-        assert model.value == chat_ui.GEMINI_MODELS[0]
-        prompt.value = "<script>literal</script>"
-        send.click()
-        assert prompt.value == "" and len(session.histories["Gemini"]) == 2
-        assert "&lt;script&gt;" in transcript.value and "<script>" not in transcript.value
-        prompt.value = "fail"
-        send.click()
-        assert prompt.value == "fail" and len(session.histories["Gemini"]) == 2
-        assert "test failure" in state.value
+        assert provider.value == "Gemini" and send.disabled
+        assert chat_ui.GEMINI_WEB_URL in root.children[7].value
+        assert "尚未完成" in state.value
         provider.value = "GPT"
         assert app.launches == 1 and not send.disabled
         assert "gpt-image-test" not in model.options
-        prompt.value = "hello"
+        prompt.value = "<script>literal</script>"
         send.click()
-        assert session.histories["GPT"][-1]["content"] == "GPT: hello"
-        fresh.click()
-        assert not session.histories["GPT"] and len(session.histories["Gemini"]) == 2
-        stop.click()
-        assert not app.running and send.disabled
+        assert prompt.value == "" and len(session.histories["GPT"]) == 2
+        assert "&lt;script&gt;" in transcript.value and "<script>" not in transcript.value
+        prompt.value = "fail"
+        send.click()
+        assert prompt.value == "fail" and len(session.histories["GPT"]) == 2
+        assert "test failure" in state.value
         provider.value = "Gemini"
-        assert not send.disabled
+        assert send.disabled
+        provider.value = "GPT"
         assert "literal" in transcript.value
         fresh.click()
-        assert not session.histories["Gemini"]
-    print("PASS: actual widget callbacks, Gemini-only startup, provider switching, send, retry, escaping, reset and stop.")
+        assert not session.histories["GPT"]
+        stop.click()
+        assert not app.running and send.disabled
+    for name in ("chat_ui.py", "ChatGPT2API_Colab.ipynb", "README.md"):
+        source = (here / name).read_text()
+        assert "GEMINI_API_KEY" not in source
+        assert "generativelanguage.googleapis.com" not in source
+    print("PASS: GPT widget callbacks, Gemini native link clearly marked incomplete, no Gemini developer API.")
+
 
 
 if __name__ == "__main__":

@@ -1,44 +1,9 @@
-"""Interactive, private Colab chat. Separate provider histories, no paid fallback."""
+"""GPT Colab chat and direct official Gemini web access. No Gemini developer API."""
 import html
-import json
 import re
-import urllib.request
 import urllib.error
 
-GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
-
-
-def gemini_key():
-    from google.colab import userdata
-    try:
-        key = userdata.get("GEMINI_API_KEY")
-    except Exception:
-        raise RuntimeError("請在 Colab 左側「秘密金鑰」新增 GEMINI_API_KEY，並授權 Notebook 存取。") from None
-    if not isinstance(key, str) or not key.strip():
-        raise RuntimeError("GEMINI_API_KEY 尚未設定。")
-    return key.strip()
-
-
-def gemini_reply(key, model, messages):
-    if model not in GEMINI_MODELS:
-        raise ValueError("請選擇目前支援免費方案的 Gemini 模型。")
-    contents = [{"role": "model" if m["role"] == "assistant" else "user",
-                 "parts": [{"text": m["content"]}]} for m in messages]
-    request = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
-        data=json.dumps({"contents": contents,
-                         "generationConfig": {"maxOutputTokens": 4096}}, ensure_ascii=False).encode(),
-        headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
-    with urllib.request.urlopen(request, timeout=180) as response:
-        data = json.load(response)
-    candidates = data.get("candidates") or []
-    if not candidates:
-        raise RuntimeError("Gemini 沒有回覆；可能遭內容限制或模型暫不可用。")
-    parts = candidates[0].get("content", {}).get("parts", [])
-    answer = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-    if not answer.strip():
-        raise RuntimeError("Gemini 沒有回傳可顯示的文字。")
-    return answer
+GEMINI_WEB_URL = "https://gemini.google.com/app"
 
 
 def gpt_reply(app, model, messages):
@@ -52,7 +17,7 @@ def gpt_reply(app, model, messages):
 
 class ChatSession:
     def __init__(self):
-        self.histories = {"GPT": [], "Gemini": []}
+        self.histories = {"GPT": []}
 
     def send(self, provider, model, prompt, reply):
         prompt = prompt.strip()
@@ -88,7 +53,7 @@ def show_chat(app, backup=None, initial="GPT"):
     from IPython.display import display, clear_output
 
     session = ChatSession()
-    backend = {"GPT": [], "Gemini": False}
+    backend = {"GPT": []}
     busy = False
     provider = w.ToggleButtons(options=["GPT", "Gemini"], value=initial, description="服務")
     model = w.Dropdown(description="模型", options=["auto"], layout=w.Layout(width="95%"))
@@ -112,7 +77,7 @@ def show_chat(app, backup=None, initial="GPT"):
         state.value = '<div style="padding:9px 0;color:'+color+'">'+html.escape(message)+'</div>'
 
     def render(pending=None):
-        messages = session.histories[provider.value]
+        messages = session.histories.get(provider.value, [])
         if pending:
             messages = [*messages, {"role":"user","content":pending}]
         blocks = []
@@ -136,22 +101,23 @@ def show_chat(app, backup=None, initial="GPT"):
     def sync():
         is_gpt = provider.value == "GPT"
         running = app._alive(app._pid())
-        for item in (settings, reveal, save, stop):
+        for item in (model, transcript, prompt, send, fresh, refresh, settings, reveal, save, stop):
             item.layout.display = "flex" if is_gpt else "none"
         settings.disabled = not running
         reveal.disabled = not running
         save.disabled = not running or backup is None
         stop.disabled = not running
-        send.disabled = not (bool(backend["GPT"]) and running if is_gpt else backend["Gemini"])
+        send.disabled = not (is_gpt and bool(backend["GPT"]) and running)
         if not is_gpt:
             key_box.value = ""
             key_box.layout.display = "none"
             reveal.description = "顯示管理金鑰"
         help_box.value = (
             '<small>GPT 首次使用須完成帳號授權；設定後按「連線／更新模型」。</small>' if is_gpt else
-            '<small>Gemini 使用 Google 官方 API 免費方案支援的模型；請使用未啟用付費帳單的專案。'
-            ' 首次到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio 建立金鑰</a>，'
-            ' 存入 Colab 秘密金鑰 GEMINI_API_KEY，再按連線。不會自動切換付費模型。</small>')
+            '<div style="padding:16px 0"><a href="'+GEMINI_WEB_URL+'" target="_blank" rel="noopener noreferrer" '
+            'style="display:inline-block;background:#175cd3;color:white;padding:12px 18px;border-radius:8px;text-decoration:none">開啟 Gemini 原生聊天版</a>'
+            '<p>在 Google 官方頁面使用你自己的帳號登入。不需開發者 API 金鑰。</p>'
+            '<p>目前尚未完成 Colab 內嵌 Gemini 聊天；此連結只開啟原生網頁，不會將登入憑證傳入 Colab。</p></div>')
 
     def connect(_=None):
         if busy:
@@ -171,13 +137,10 @@ def show_chat(app, backup=None, initial="GPT"):
                 model.value = "auto" if "auto" in names else model.options[0]
                 status("GPT 已就緒，可以輸入訊息。" if names else "服務已啟動，尚無可用模型。請先完成 GPT 帳號設定。", not bool(names))
             else:
-                gemini_key()
-                backend["Gemini"] = True
-                model.options = GEMINI_MODELS
-                model.value = GEMINI_MODELS[0]
-                status("Gemini 金鑰已載入。送出訊息時驗證實際額度及模型權限。")
+                status("Gemini 原生網頁入口：使用現有 Google 登入；Colab 聊天橋接尚未完成。", True)
         except Exception as error:
-            backend[current] = [] if current == "GPT" else False
+            if current == "GPT":
+                backend["GPT"] = []
             status(error_text(error), True)
         finally:
             set_busy(False)
@@ -189,20 +152,16 @@ def show_chat(app, backup=None, initial="GPT"):
         connect()
 
     def submit(_):
-        if busy or not prompt.value.strip():
+        if busy or provider.value != "GPT" or not prompt.value.strip():
             return
         current, chosen, question = provider.value, model.value, prompt.value.strip()
         set_busy(True)
         render(question)
         status(current+" 回覆中…")
         try:
-            if current == "GPT":
-                if not app._alive(app._pid()) or not backend["GPT"]:
-                    raise RuntimeError("GPT 尚未就緒，請先連線及完成帳號設定。")
-                fn = lambda selected, messages: gpt_reply(app, selected, messages)
-            else:
-                key = gemini_key()
-                fn = lambda selected, messages: gemini_reply(key, selected, messages)
+            if not app._alive(app._pid()) or not backend["GPT"]:
+                raise RuntimeError("GPT 尚未就緒，請先連線及完成帳號設定。")
+            fn = lambda selected, messages: gpt_reply(app, selected, messages)
             session.send(current, chosen, question, fn)
             prompt.value = ""
             status(current+" 已回覆。")
@@ -253,6 +212,8 @@ def show_chat(app, backup=None, initial="GPT"):
             set_busy(False)
 
     def reset(_):
+        if provider.value != "GPT":
+            return
         session.clear(provider.value)
         prompt.value = ""
         render()
@@ -265,7 +226,7 @@ def show_chat(app, backup=None, initial="GPT"):
     reveal.on_click(show_key)
     save.on_click(save_state)
     stop.on_click(stop_service)
-    display(w.VBox([w.HTML("<h2 style='margin:0'>GPT / Gemini 聊天室</h2>"), provider, model, state,
+    display(w.VBox([w.HTML("<h2 style='margin:0'>GPT 聊天室 / Gemini 網頁入口</h2>"), provider, model, state,
                     transcript, prompt, w.HBox([send, fresh, refresh], layout=w.Layout(flex_flow="row wrap")),
                     help_box, w.HBox([settings, reveal, save, stop], layout=w.Layout(flex_flow="row wrap")),
                     key_box, details], layout=w.Layout(width="100%")))
