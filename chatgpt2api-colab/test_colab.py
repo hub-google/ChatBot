@@ -114,7 +114,73 @@ def verify_chat():
     print("PASS: separate GPT/Gemini histories, failure rollback, reset, real request schema via mock, key stays out of URL.")
 
 
+def verify_widget_actions():
+    from unittest.mock import patch
+    import ipywidgets as widgets
+    import chat_ui
+
+    class FakeApp:
+        running = False
+        launches = 0
+        def _pid(self): return 1
+        def _alive(self, pid): return self.running
+        def launch(self, backup):
+            self.launches += 1
+            self.running = True
+            return ["auto", "gpt-test", "gpt-image-test"]
+        def _key(self): return "test-admin-key"
+        def stop(self): self.running = False
+        def panel(self): pass
+    app = FakeApp()
+    captured = []
+    def gpt_reply(app, model, messages):
+        return "GPT: " + messages[-1]["content"]
+    def gemini_reply(key, model, messages):
+        assert key == "fake-key"
+        if messages[-1]["content"] == "fail":
+            raise RuntimeError("test failure")
+        return "Gemini: " + messages[-1]["content"]
+    with patch("IPython.display.display", lambda *args: captured.extend(args)), \
+         patch("chat_ui.gpt_reply", gpt_reply), \
+         patch("chat_ui.gemini_key", return_value="fake-key"), \
+         patch("chat_ui.gemini_reply", gemini_reply):
+        session = chat_ui.show_chat(app, initial="Gemini")
+        assert app.launches == 0, "Gemini must not require GPT compilation."
+        root = next(x for x in captured if isinstance(x, widgets.VBox))
+        provider, model, state = root.children[1:4]
+        transcript, prompt = root.children[4:6]
+        send, fresh, refresh = root.children[6].children
+        settings, reveal, save, stop = root.children[8].children
+        assert provider.value == "Gemini" and not send.disabled
+        assert model.value == chat_ui.GEMINI_MODELS[0]
+        prompt.value = "<script>literal</script>"
+        send.click()
+        assert prompt.value == "" and len(session.histories["Gemini"]) == 2
+        assert "&lt;script&gt;" in transcript.value and "<script>" not in transcript.value
+        prompt.value = "fail"
+        send.click()
+        assert prompt.value == "fail" and len(session.histories["Gemini"]) == 2
+        assert "test failure" in state.value
+        provider.value = "GPT"
+        assert app.launches == 1 and not send.disabled
+        assert "gpt-image-test" not in model.options
+        prompt.value = "hello"
+        send.click()
+        assert session.histories["GPT"][-1]["content"] == "GPT: hello"
+        fresh.click()
+        assert not session.histories["GPT"] and len(session.histories["Gemini"]) == 2
+        stop.click()
+        assert not app.running and send.disabled
+        provider.value = "Gemini"
+        assert not send.disabled
+        assert "literal" in transcript.value
+        fresh.click()
+        assert not session.histories["Gemini"]
+    print("PASS: actual widget callbacks, Gemini-only startup, provider switching, send, retry, escaping, reset and stop.")
+
+
 if __name__ == "__main__":
     verify_notebook()
     verify_chat()
+    verify_widget_actions()
     verify_native_service()
